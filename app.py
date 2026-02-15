@@ -1,7 +1,8 @@
 import requests, os, psutil, sys, jwt, pickle, json, binascii, time, urllib3, base64, datetime, re, socket, threading, ssl, pytz, aiohttp
 from flask import Flask, request, jsonify
 from protobuf_decoder.protobuf_decoder import Parser
-from xC4 import * from xHeaders import *
+from xC4 import *
+from xHeaders import *
 from datetime import datetime
 from google.protobuf.timestamp_pb2 import Timestamp
 from concurrent.futures import ThreadPoolExecutor
@@ -14,6 +15,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # --- Global Logic ---
 async def MaiiiinE(TarGeT, ToKen, timestamp, key, iv, region, UrL):
+    # Port extraction check
     LoGinDaTa = await GeTLoGinDaTa(ToKen, region)
     if not LoGinDaTa:
         print("ErroR - GeTinG PorTs From LoGin DaTa !")
@@ -23,26 +25,25 @@ async def MaiiiinE(TarGeT, ToKen, timestamp, key, iv, region, UrL):
     OnLinePorTs = LoGinDaTaUncRypTinG.Online_IP_Port
     ChaTPorTs = LoGinDaTaUncRypTinG.AccountIP_Port
 
-    # --- SAFE PORT UNPACKING FIX START ---
+    # SAFE PORT UNPACKING (Fixed the crash issue)
     try:
         if ":" in OnLinePorTs:
             OnLineiP, OnLineporT = OnLinePorTs.split(":")
         else:
             OnLineiP = OnLinePorTs
-            OnLineporT = "7006" # Default Port
+            OnLineporT = "7006"
             
         if ":" in ChaTPorTs:
             ChaTiP, ChaTporT = ChaTPorTs.split(":")
         else:
             ChaTiP = ChaTPorTs
-            ChaTporT = "8006" # Default Port
+            ChaTporT = "8006"
     except Exception as e:
-        print(f"ErroR TcP Unpacking - {str(e)} => ResTarTinG ...")
+        print(f"ErroR TcP Unpacking - {str(e)}")
         return None
-    # --- SAFE PORT UNPACKING FIX END ---
 
     acc_name = LoGinDaTaUncRypTinG.AccountName
-    print(ToKen)
+    print(f"Token: {ToKen}")
 
     equie_emote(ToKen, UrL)
 
@@ -60,16 +61,14 @@ async def MaiiiinE(TarGeT, ToKen, timestamp, key, iv, region, UrL):
         TcPOnLine(OnLineiP, OnLineporT, key, iv, AutHToKen)
     )
 
-    os.system('clear')
     print(render('REDZED', colors=['white', 'green'], align='center'))
     print(f"\n - BoT STarTinG And OnLine on TarGet : {TarGeT} | BOT NAME : {acc_name}")
-    print(" - BoT sTaTus > GooD | OnLinE ! (: ")
     
     await asyncio.gather(task1, task2)
 
 @app.route('/')
 def home():
-    return jsonify({"status": "running", "message": "FF Emote API is Online"})
+    return jsonify({"status": "running", "api": "Emote API"})
 
 @app.route('/start', methods=['GET'])
 def start_bot():
@@ -78,20 +77,18 @@ def start_bot():
     region = request.args.get('region', 'ind')
     
     if not uid or not token:
-        return jsonify({"error": "UID and Token are required"}), 400
+        return jsonify({"error": "Missing parameters"}), 400
     
-    # Run Bot Logic in Background
-    timestamp = int(time.time())
-    # key, iv from xC4 are imported
+    def run_bot():
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        # Using Key, Iv from xC4
+        loop.run_until_complete(MaiiiinE(uid, token, int(time.time()), Key, Iv, region, "https://client.ind.freefiremobile.com"))
     
-    # Note: Running asyncio in Flask requires a separate thread or wrapper
-    def run_async():
-        asyncio.run(MaiiiinE(uid, token, timestamp, Key, Iv, region, "https://client.ind.freefiremobile.com"))
-    
-    Thread(target=run_async).start()
-    return jsonify({"status": "success", "message": f"Bot started for UID {uid}"})
+    Thread(target=run_bot, daemon=True).start()
+    return jsonify({"status": "success", "target": uid})
 
 if __name__ == '__main__':
-    # Render uses PORT environment variable
+    # Render port binding
     port = int(os.environ.get("PORT", 10000))
     app.run(host='0.0.0.0', port=port)
